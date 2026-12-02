@@ -1,6 +1,7 @@
 // src/delivery/workers/delivery-worker.service.ts
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { validate as isUuid } from 'uuid';
 import { RabbitMQService } from '../../infrastructure/rabbitmq/rabbitmq.service';
 import { DeliveryService } from '../delivery.service';
 import { PreparedNotification } from '../providers/delivery-provider.interface';
@@ -8,6 +9,39 @@ import { PreparedNotification } from '../providers/delivery-provider.interface';
 interface QueueConfig {
   name: string;
   prefetch: number;
+}
+
+/**
+ * Lists what is wrong with a queued payload, or returns [] when it has the
+ * shape DispatchService.publish() produces. Anything else on a channel queue
+ * was not published by the engine (a hand-published test message, another app
+ * on the same exchange), and must not reach Prisma or a provider.
+ */
+export function payloadProblems(
+  queueName: string,
+  message: Record<string, unknown>,
+): string[] {
+  const problems: string[] = [];
+  const uuidField = (key: string): void => {
+    const v = message[key];
+    if (typeof v !== 'string' || !isUuid(v)) problems.push(`${key} not a UUID`);
+  };
+
+  uuidField('notificationId');
+  uuidField('userId');
+  uuidField('correlationId');
+
+  // DispatchService routes on `notifications.${channel}`, so the payload's
+  // channel always matches the queue it arrived on.
+  if (`notifications.${String(message['channel'])}` !== queueName) {
+    problems.push(`channel does not match ${queueName}`);
+  }
+  if (typeof message['body'] !== 'string') problems.push('body not a string');
+  if (!Number.isInteger(message['priority'])) {
+    problems.push('priority not an integer');
+  }
+
+  return problems;
 }
 
 /**
@@ -19,6 +53,8 @@ interface QueueConfig {
  * queue. Priority is honoured by the queues' x-max-priority.
  *
  * Ack semantics:
+ *  - malformed payload   → nack without requeue → dead-letter, before any DB or
+ *    provider call (see payloadProblems()).
  *  - process() resolved  → ack (delivered, retried later, blocked or dead-lettered
  *    — every outcome is persisted by DeliveryService).
  *  - process() threw     → nack without requeue → the queue's dead-letter exchange,
@@ -65,6 +101,17 @@ export class DeliveryWorkerService implements OnApplicationBootstrap {
     ack: () => void,
     nack: (requeue?: boolean) => void,
   ): Promise<void> {
+    const problems = payloadProblems(queueName, message);
+    if (problems.length > 0) {
+      // Field names only, never values: a body can hold an OTP.
+      this.logger.error(
+        `Malformed message on ${queueName} (${problems.join('; ')}); ` +
+          `keys=[${Object.keys(message).join(',')}] — dead-lettered`,
+      );
+      nack(false);
+      return;
+    }
+
     try {
       await this.delivery.process(message as unknown as PreparedNotification);
       ack();

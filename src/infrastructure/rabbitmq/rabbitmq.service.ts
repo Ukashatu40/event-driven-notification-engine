@@ -169,7 +169,19 @@ export class RabbitMQService implements OnModuleInit, OnModuleDestroy {
       try {
         parsed = JSON.parse(msg.content.toString());
       } catch {
-        this.logger.error(`Failed to parse RabbitMQ message from ${queueName}`);
+        // Metadata only: the body can hold a rendered OTP or account details,
+        // and JSON.parse's error text quotes the input, so neither is logged.
+        const { fields, properties } = msg;
+        this.logger.error(
+          `Failed to parse RabbitMQ message from ${queueName}: ` +
+            `${msg.content.length} bytes, ` +
+            `exchange=${fields.exchange || '(default)'}, ` +
+            `routingKey=${fields.routingKey}, ` +
+            `contentType=${properties.contentType ?? 'none'}, ` +
+            `correlationId=${properties.correlationId ?? 'none'}, ` +
+            `messageId=${properties.messageId ?? 'none'}, ` +
+            `redelivered=${fields.redelivered} — dead-lettered`,
+        );
         this.channel?.nack(msg, false, false);
         return;
       }
