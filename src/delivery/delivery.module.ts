@@ -6,6 +6,11 @@ import { Msg91Provider } from './providers/sms/msg91.provider';
 import { TwilioProvider } from './providers/sms/twilio.provider';
 import { TermiiProvider } from './providers/sms/termii.provider';
 import { NodemailerProvider } from './providers/email/nodemailer.provider';
+import { BrevoProvider } from './providers/email/brevo.provider';
+import {
+  EMAIL_PROVIDER,
+  emailProviderFactory,
+} from './providers/email/email-provider';
 import { FcmProvider } from './providers/push/fcm.provider';
 import { WhatsAppProvider } from './providers/whatsapp/whatsapp-cloud.provider';
 import { InAppProvider } from './providers/inapp/inapp.provider';
@@ -24,6 +29,8 @@ import { DashboardModule } from '../dashboard/dashboard.module';
     TwilioProvider,
     TermiiProvider,
     NodemailerProvider,
+    BrevoProvider,
+    emailProviderFactory,
     FcmProvider,
     WhatsAppProvider,
     InAppProvider,
@@ -41,7 +48,7 @@ import { DashboardModule } from '../dashboard/dashboard.module';
     Msg91Provider,
     TermiiProvider,
     TwilioProvider,
-    NodemailerProvider,
+    EMAIL_PROVIDER,
   ],
 })
 export class DeliveryModule {}

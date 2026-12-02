@@ -143,6 +143,11 @@ services:
         sync: false
       - key: SMTP_FROM
         sync: false
+      # Render free blocks outbound SMTP ports (25/465/587), so email goes
+      # through Brevo's HTTPS API: set this to a Brevo API key (not the SMTP
+      # key). SMTP_HOST/SMTP_FROM are still required; SMTP_FROM is the sender.
+      - key: BREVO_API_KEY
+        sync: false
       - key: CORS_ORIGINS
         sync: false
       - key: PII_ENCRYPTION_KEY

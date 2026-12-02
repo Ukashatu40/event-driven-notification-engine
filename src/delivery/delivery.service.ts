@@ -1,5 +1,5 @@
 // src/delivery/delivery.service.ts
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { PrismaService } from '../infrastructure/database/prisma.service';
 import { PrometheusService } from '../health/prometheus/prometheus.service';
 import { CircuitBreakerService } from './circuit-breaker/circuit-breaker.service';
@@ -8,7 +8,7 @@ import { Msg91Provider } from './providers/sms/msg91.provider';
 import { TwilioProvider } from './providers/sms/twilio.provider';
 import { TermiiProvider } from './providers/sms/termii.provider';
 import { getMarketProfile } from '../shared/markets/market-profiles';
-import { NodemailerProvider } from './providers/email/nodemailer.provider';
+import { EMAIL_PROVIDER } from './providers/email/email-provider';
 import { FcmProvider } from './providers/push/fcm.provider';
 import { WhatsAppProvider } from './providers/whatsapp/whatsapp-cloud.provider';
 import { InAppProvider } from './providers/inapp/inapp.provider';
@@ -58,7 +58,8 @@ export class DeliveryService {
     private readonly retryWorker: RetryWorkerService,
     private readonly msg91: Msg91Provider,
     private readonly twilio: TwilioProvider,
-    private readonly nodemailer: NodemailerProvider,
+    // Brevo API or nodemailer, chosen by config (see email-provider.ts).
+    @Inject(EMAIL_PROVIDER) private readonly email: IDeliveryProvider,
     private readonly fcm: FcmProvider,
     private readonly whatsapp: WhatsAppProvider,
     private readonly inApp: InAppProvider,
@@ -72,7 +73,7 @@ export class DeliveryService {
   ) {
     this.providers = {
       sms: { primary: this.msg91, fallback: this.twilio },
-      email: { primary: this.nodemailer },
+      email: { primary: this.email },
       push: { primary: this.fcm },
       whatsapp: { primary: this.whatsapp },
       in_app: { primary: this.inApp },

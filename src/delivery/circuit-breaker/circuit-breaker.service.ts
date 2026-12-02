@@ -201,8 +201,10 @@ export class CircuitBreakerService {
   private async getProviderChannel(provider: string): Promise<string> {
     const channelMap: Record<string, string> = {
       msg91: 'sms',
+      termii: 'sms',
       twilio: 'sms',
       nodemailer: 'email',
+      brevo: 'email',
       fcm: 'push',
       whatsapp_cloud: 'whatsapp',
       in_app: 'in_app',

@@ -5,6 +5,7 @@ import { WhatsAppProvider } from '../../../src/delivery/providers/whatsapp/whats
 import { FcmProvider } from '../../../src/delivery/providers/push/fcm.provider';
 import { InAppProvider } from '../../../src/delivery/providers/inapp/inapp.provider';
 import { NodemailerProvider } from '../../../src/delivery/providers/email/nodemailer.provider';
+import { BrevoProvider } from '../../../src/delivery/providers/email/brevo.provider';
 import type {
   IDeliveryProvider,
   PreparedNotification,
@@ -89,7 +90,73 @@ contract(
   'ada@example.ng',
   'not-an-email',
 );
+contract(
+  'Brevo',
+  () => new BrevoProvider(cfg()),
+  'ada@example.ng',
+  'not-an-email',
+);
 contract('InApp', () => new InAppProvider(), 'anything', null);
+
+describe('Brevo', () => {
+  const brevo = () =>
+    new BrevoProvider(
+      cfg({
+        BREVO_API_KEY: 'k',
+        SMTP_FROM: 'no-reply@x.ng',
+        'app.name': 'Zare',
+      }),
+    );
+  const email = msg({
+    channel: 'email',
+    recipient: 'ada@example.ng',
+    body: 'a < b\nline 2',
+  });
+
+  it('posts the email to the transactional API and returns its messageId', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => ({ messageId: '<m1@relay>' }),
+    });
+    const r = await brevo().send(email);
+
+    expect(r).toMatchObject({
+      success: true,
+      provider: 'brevo',
+      externalId: '<m1@relay>',
+    });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://api.brevo.com/v3/smtp/email');
+    expect(init.headers['api-key']).toBe('k');
+    expect(JSON.parse(init.body)).toEqual({
+      sender: { email: 'no-reply@x.ng', name: 'Zare' },
+      to: [{ email: 'ada@example.ng' }],
+      subject: 'S',
+      textContent: 'a < b\nline 2',
+      htmlContent: '<html><body><p>a &lt; b<br>line 2</p></body></html>',
+    });
+  });
+
+  it('maps an API error to its code, with the HTTP status and no address in the message', async () => {
+    fail(400, {
+      code: 'invalid_parameter',
+      message: 'email ada@example.ng is not valid',
+    });
+    const r = await brevo().send(email);
+
+    expect(r.success).toBe(false);
+    expect(r.errorCode).toBe('INVALID_PARAMETER');
+    expect(r.errorMessage).toBe('HTTP 400: email [email] is not valid');
+  });
+
+  it('reports a timeout as TIMEOUT, not a generic network error', async () => {
+    fetchMock.mockRejectedValue(
+      Object.assign(new Error('aborted'), { name: 'TimeoutError' }),
+    );
+    expect((await brevo().send(email)).errorCode).toBe('TIMEOUT');
+  });
+});
 
 describe('mock mode (no credentials) — a labelled, simulated receipt', () => {
   it.each([

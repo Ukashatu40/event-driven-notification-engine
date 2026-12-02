@@ -1,5 +1,5 @@
 // src/auth/otp-code-delivery.service.ts
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { v4 as uuidv4 } from 'uuid';
 import { getMarketProfile } from '../shared/markets/market-profiles';
@@ -8,7 +8,7 @@ import { CircuitBreakerService } from '../delivery/circuit-breaker/circuit-break
 import { Msg91Provider } from '../delivery/providers/sms/msg91.provider';
 import { TermiiProvider } from '../delivery/providers/sms/termii.provider';
 import { TwilioProvider } from '../delivery/providers/sms/twilio.provider';
-import { NodemailerProvider } from '../delivery/providers/email/nodemailer.provider';
+import { EMAIL_PROVIDER } from '../delivery/providers/email/email-provider';
 import {
   type IDeliveryProvider,
   type PreparedNotification,
@@ -35,7 +35,7 @@ export class OtpCodeDeliveryService {
     msg91: Msg91Provider,
     termii: TermiiProvider,
     twilio: TwilioProvider,
-    private readonly email: NodemailerProvider,
+    @Inject(EMAIL_PROVIDER) private readonly email: IDeliveryProvider,
   ) {
     this.smsProviders = { msg91, termii, twilio };
   }
@@ -117,12 +117,12 @@ export class OtpCodeDeliveryService {
     const result = await this.email.send(notification);
     if (result.success) {
       await this.circuitBreaker.recordSuccess(this.email.providerName);
-      // .warn(), not .log() — see the matching comment in sendSms(). A 250 OK
-      // from the SMTP relay only means it was ACCEPTED, not that it reached
+      // .warn(), not .log() — see the matching comment in sendSms(). Success
+      // from the provider only means it was ACCEPTED, not that it reached
       // an inbox — provider-side holds (e.g. an unverified sending domain)
       // and spam filtering happen after this point and are invisible to us.
       this.logger.warn(
-        `OTP email accepted by SMTP relay for ${maskEmail(emailAddress)} (messageId: ${result.externalId ?? 'n/a'})`,
+        `OTP email accepted by ${this.email.providerName} for ${maskEmail(emailAddress)} (messageId: ${result.externalId ?? 'n/a'})`,
       );
       return;
     }

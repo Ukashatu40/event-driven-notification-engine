@@ -67,7 +67,9 @@ BE-6B-NotificationEngine-YourName/
 │   │   │   │   ├── msg91.provider.ts
 │   │   │   │   └── twilio.provider.ts
 │   │   │   ├── email/
-│   │   │   │   └── nodemailer.provider.ts
+│   │   │   │   ├── nodemailer.provider.ts
+│   │   │   │   ├── brevo.provider.ts
+│   │   │   │   └── email-provider.ts
 │   │   │   ├── push/
 │   │   │   │   └── fcm.provider.ts
 │   │   │   ├── whatsapp/

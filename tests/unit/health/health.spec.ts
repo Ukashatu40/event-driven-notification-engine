@@ -32,6 +32,7 @@ describe('HealthService', () => {
       redis as never,
       kafka as never,
       rabbit as never,
+      { get: () => undefined } as never, // no BREVO_API_KEY → nodemailer active
     );
   });
 
@@ -78,7 +79,8 @@ describe('HealthService', () => {
     it('checks every provider by its circuit-breaker state', async () => {
       allUp();
       await svc.getHealth();
-      expect(redis.get).toHaveBeenCalledTimes(PROVIDER_NAMES.length);
+      // Every provider except the standby email one (brevo, without a key).
+      expect(redis.get).toHaveBeenCalledTimes(PROVIDER_NAMES.length - 1);
       expect(PROVIDER_NAMES).toEqual(
         expect.arrayContaining([
           'msg91',
@@ -86,6 +88,7 @@ describe('HealthService', () => {
           'twilio',
           'fcm',
           'nodemailer',
+          'brevo',
           'whatsapp_cloud',
           'in_app',
         ]),
@@ -103,6 +106,24 @@ describe('HealthService', () => {
         status: 'degraded',
         detail: 'msg91=OPEN, fcm=HALF_OPEN',
       });
+    });
+
+    it('ignores the standby email provider: a stale nodemailer=OPEN does not degrade health once Brevo is active', async () => {
+      allUp();
+      svc = new HealthService(
+        prisma as never,
+        redis as never,
+        kafka as never,
+        rabbit as never,
+        {
+          get: (k: string) => (k === 'BREVO_API_KEY' ? 'k' : undefined),
+        } as never,
+      );
+      redis.get.mockImplementation(async (k: string) =>
+        k.includes('nodemailer') ? 'OPEN' : null,
+      );
+      const h = await svc.getHealth();
+      expect(h.components.providers.status).toBe('up');
     });
   });
 

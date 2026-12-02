@@ -83,6 +83,7 @@ export async function seedProviderHealth(
     { provider: 'msg91', channel: 'sms' },
     { provider: 'twilio', channel: 'sms' },
     { provider: 'nodemailer', channel: 'email' },
+    { provider: 'brevo', channel: 'email' },
     { provider: 'fcm', channel: 'push' },
     { provider: 'whatsapp_cloud', channel: 'whatsapp' },
     { provider: 'in_app', channel: 'in_app' },

@@ -112,6 +112,9 @@ export const envValidationSchema = Joi.object({
   SMTP_FROM: Joi.string()
     .email({ tlds: { allow: false } })
     .required(),
+  // Set → email goes through Brevo's HTTPS API instead of SMTP (needed where
+  // SMTP ports are blocked, e.g. Render free). SMTP_FROM is the sender.
+  BREVO_API_KEY: Joi.string().allow('').default(''),
 
   // FCM
   FCM_PROJECT_ID: Joi.string().allow('').default(''),

@@ -419,6 +419,7 @@ export class AnalyticsService {
       termii: 'sms',
       twilio: 'sms',
       nodemailer: 'email',
+      brevo: 'email',
       fcm: 'push',
       whatsapp_cloud: 'whatsapp',
       in_app: 'in_app',

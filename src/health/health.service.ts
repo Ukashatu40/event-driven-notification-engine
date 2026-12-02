@@ -1,5 +1,6 @@
 // src/health/health.service.ts
 import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../infrastructure/database/prisma.service';
 import { RedisService } from '../infrastructure/redis/redis.service';
 import { KafkaService } from '../infrastructure/kafka/kafka.service';
@@ -18,6 +19,7 @@ export const PROVIDER_NAMES = [
   'termii',
   'twilio',
   'nodemailer',
+  'brevo',
   'fcm',
   'whatsapp_cloud',
   'in_app',
@@ -47,6 +49,7 @@ export class HealthService {
     private readonly redis: RedisService,
     private readonly kafka: KafkaService,
     private readonly rabbitmq: RabbitMQService,
+    private readonly config: ConfigService,
   ) {}
 
   async getHealth(): Promise<SystemHealth> {
@@ -183,7 +186,15 @@ export class HealthService {
     const start = Date.now();
     const unhealthy: string[] = [];
 
+    // Only one email provider is active (see email-provider.ts). The other is
+    // never called, so its breaker can never close again: a state it was left
+    // in (e.g. nodemailer OPEN from before the switch to Brevo) is stale.
+    const standbyEmail = this.config.get<string>('BREVO_API_KEY')
+      ? 'nodemailer'
+      : 'brevo';
+
     for (const name of PROVIDER_NAMES) {
+      if (name === standbyEmail) continue;
       const state = await this.redis.get(REDIS_KEYS.circuitBreakerState(name));
       if (state === 'OPEN' || state === 'HALF_OPEN') {
         unhealthy.push(`${name}=${state}`);
